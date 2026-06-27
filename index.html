@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1f3a2e">
+<title>Order Book</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --ink: #1f3a2e;
+    --ink-soft: #3a5546;
+    --paper: #f4f1ea;
+    --card: #ffffff;
+    --line: #d8d3c4;
+    --accent: #c2703d;
+    --accent-soft: #f3e3d6;
+    --green: #2f7d57;
+    --red: #b14a3c;
+    --muted: #7a7565;
+  }
+  body {
+    font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--paper);
+    color: var(--ink);
+    font-size: 15px;
+    padding-bottom: 90px;
+  }
+  header {
+    background: var(--ink);
+    color: var(--paper);
+    padding: 14px 16px 16px;
+    position: sticky; top: 0; z-index: 20;
+  }
+  .brand { font-size: 13px; letter-spacing: 2px; text-transform: uppercase; opacity: .7; }
+  h1 { font-size: 22px; font-weight: 700; margin-top: 2px; }
+  .month-bar { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+  .month-bar select, .month-bar input {
+    flex: 1; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25);
+    color: var(--paper); padding: 9px 10px; border-radius: 8px; font-size: 15px;
+  }
+  .month-bar select option { color: #000; }
+  .stats { display: flex; gap: 8px; margin-top: 12px; }
+  .stat { flex: 1; background: rgba(255,255,255,.1); border-radius: 8px; padding: 8px 10px; }
+  .stat .n { font-size: 19px; font-weight: 700; }
+  .stat .l { font-size: 11px; opacity: .7; text-transform: uppercase; letter-spacing: .5px; }
+
+  .wrap { padding: 14px 12px; }
+  .toolbar { display: flex; gap: 8px; margin-bottom: 12px; }
+  .toolbar input {
+    flex: 1; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--card); font-size: 15px; color: var(--ink);
+  }
+  .btn {
+    border: none; border-radius: 8px; padding: 10px 14px; font-size: 14px; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-ghost { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
+  .btn-wa { background: var(--green); color: #fff; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 12px 14px; margin-bottom: 12px; position: relative;
+  }
+  .card.done { border-left: 4px solid var(--green); }
+  .card.partial { border-left: 4px solid var(--accent); }
+  .card.pending { border-left: 4px solid var(--line); }
+  .row1 { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .party { font-size: 17px; font-weight: 700; line-height: 1.2; }
+  .po { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .pill { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 20px; text-transform: uppercase; letter-spacing: .5px; white-space: nowrap; }
+  .pill.done { background: #e3f1e9; color: var(--green); }
+  .pill.partial { background: var(--accent-soft); color: var(--accent); }
+  .pill.pending { background: #eee9dd; color: var(--muted); }
+  .lines { margin-top: 10px; }
+  .line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 5px 0; border-bottom: 1px solid #f0ede4; }
+  .line:last-child { border-bottom: none; }
+  .line .k { font-size: 13px; color: var(--muted); }
+  .line .v { font-size: 15px; font-weight: 600; text-align: right; }
+  .card-actions { display: flex; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); }
+  .card-actions .btn { flex: 1; justify-content: center; padding: 8px; font-size: 13px; }
+  .btn-del { background: #f7eceb; color: var(--red); border: 1px solid #eccfcc; }
+
+  .empty { text-align: center; color: var(--muted); padding: 50px 20px; }
+  .empty .big { font-size: 42px; }
+  .empty p { margin-top: 10px; font-size: 15px; }
+
+  .fab {
+    position: fixed; bottom: 18px; right: 16px; z-index: 30;
+    background: var(--accent); color: #fff; border: none; border-radius: 50%;
+    width: 58px; height: 58px; font-size: 30px; box-shadow: 0 6px 18px rgba(0,0,0,.25); cursor: pointer;
+  }
+
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(20,30,25,.55); z-index: 40;
+    display: none; align-items: flex-end; justify-content: center;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--paper); width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto;
+    border-radius: 18px 18px 0 0; padding: 18px 16px 24px;
+  }
+  .modal h2 { font-size: 19px; margin-bottom: 14px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .f-full { grid-column: 1 / -1; }
+  label { font-size: 12px; font-weight: 600; color: var(--ink-soft); text-transform: uppercase; letter-spacing: .4px; display: block; margin-bottom: 4px; }
+  input, textarea {
+    width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 9px;
+    background: var(--card); font-size: 16px; color: var(--ink); font-family: inherit;
+  }
+  textarea { resize: vertical; min-height: 44px; }
+  .modal-actions { display: flex; gap: 10px; margin-top: 18px; }
+  .modal-actions .btn { flex: 1; justify-content: center; padding: 13px; font-size: 15px; }
+  .hint { font-size: 11px; color: var(--muted); margin-top: 3px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Order Book</div>
+  <h1 id="title">Monthly Orders</h1>
+  <div class="month-bar">
+    <select id="monthSel" onchange="changeMonth()"></select>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="n" id="stTotal">0</div><div class="l">Orders</div></div>
+    <div class="stat"><div class="n" id="stPending">0</div><div class="l">Pending</div></div>
+    <div class="stat"><div class="n" id="stBoxes">0</div><div class="l">Total Box</div></div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="toolbar">
+    <input id="search" placeholder="Search party / P.O" oninput="render()">
+    <button class="btn btn-wa" onclick="shareWA()">Share</button>
+    <button class="btn btn-primary" onclick="exportPDF()">PDF</button>
+  </div>
+  <div id="list"></div>
+</div>
+
+<button class="fab" onclick="openModal()">+</button>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h2 id="modalTitle">New Order</h2>
+    <input type="hidden" id="editId">
+    <div class="form-grid">
+      <div>
+        <label>Date</label>
+        <input type="date" id="fDate">
+      </div>
+      <div>
+        <label>P.O No</label>
+        <input id="fPo" placeholder="PO-001">
+      </div>
+      <div class="f-full">
+        <label>Party Name</label>
+        <input id="fParty" placeholder="Party name">
+      </div>
+      <div class="f-full">
+        <label>Sizes</label>
+        <input id="fSizes" placeholder='e.g. 4" x 6", 5" x 8"'>
+      </div>
+      <div>
+        <label>Quantity</label>
+        <input id="fQty" type="number" inputmode="numeric" placeholder="0" oninput="autoBox()">
+      </div>
+      <div>
+        <label>Pieces / Box</label>
+        <input id="fPpb" type="number" inputmode="numeric" placeholder="0" oninput="autoBox()">
+      </div>
+      <div>
+        <label>Total Box</label>
+        <input id="fBox" type="number" inputmode="numeric" placeholder="0">
+        <div class="hint">Auto-fills from qty ÷ pcs/box</div>
+      </div>
+      <div>
+        <label>Dispatched Qty</label>
+        <input id="fDqty" type="number" inputmode="numeric" placeholder="0">
+      </div>
+      <div class="f-full">
+        <label>Dispatched Date</label>
+        <input type="date" id="fDdate">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveOrder()">Save Order</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+let orders = [];
+let curKey = "";
+
+function loadAll(){ try { return JSON.parse(localStorage.getItem("orderBook")||"{}"); } catch(e){ return {}; } }
+function saveAll(d){ localStorage.setItem("orderBook", JSON.stringify(d)); }
+
+function monthKeyFromDate(d){ const x=new Date(d); return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0"); }
+function keyLabel(k){ const [y,m]=k.split("-"); return MONTHS[parseInt(m)-1]+" "+y; }
+
+function buildMonthOptions(){
+  const data = loadAll();
+  const keys = new Set(Object.keys(data));
+  const now = new Date();
+  keys.add(now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0"));
+  if(curKey) keys.add(curKey);
+  const sorted = [...keys].sort().reverse();
+  const sel = document.getElementById("monthSel");
+  sel.innerHTML = sorted.map(k=>`<option value="${k}">${keyLabel(k)}</option>`).join("");
+  if(!curKey || !keys.has(curKey)) curKey = sorted[0];
+  sel.value = curKey;
+}
+
+function changeMonth(){ curKey = document.getElementById("monthSel").value; loadMonth(); }
+function loadMonth(){ const data=loadAll(); orders = data[curKey]||[]; render(); }
+
+function fmt(n){ return (n||0).toLocaleString("en-IN"); }
+function status(o){
+  const q=+o.qty||0, d=+o.dqty||0;
+  if(d<=0) return "pending";
+  if(d>=q && q>0) return "done";
+  return "partial";
+}
+
+function render(){
+  document.getElementById("title").textContent = keyLabel(curKey);
+  const q = (document.getElementById("search").value||"").toLowerCase();
+  const filtered = orders.filter(o=>!q || (o.party||"").toLowerCase().includes(q) || (o.po||"").toLowerCase().includes(q));
+  let pending=0, boxes=0;
+  orders.forEach(o=>{ if(status(o)!=="done") pending++; boxes+=(+o.box||0); });
+  document.getElementById("stTotal").textContent = orders.length;
+  document.getElementById("stPending").textContent = pending;
+  document.getElementById("stBoxes").textContent = fmt(boxes);
+
+  const list = document.getElementById("list");
+  if(!filtered.length){
+    list.innerHTML = `<div class="empty"><div class="big">📦</div><p>${orders.length?"No match.":"No orders yet. Tap + to add one."}</p></div>`;
+    return;
+  }
+  list.innerHTML = filtered.map(o=>{
+    const st = status(o);
+    const lbl = st==="done"?"Dispatched":st==="partial"?"Partial":"Pending";
+    const pend = Math.max((+o.qty||0)-(+o.dqty||0),0);
+    return `<div class="card ${st}">
+      <div class="row1">
+        <div><div class="party">${esc(o.party)||"—"}</div><div class="po">${esc(o.po)||"No P.O"} · ${o.date?disp(o.date):"—"}</div></div>
+        <span class="pill ${st}">${lbl}</span>
+      </div>
+      <div class="lines">
+        <div class="line"><span class="k">Sizes</span><span class="v">${esc(o.sizes)||"—"}</span></div>
+        <div class="line"><span class="k">Quantity</span><span class="v">${fmt(+o.qty)}</span></div>
+        <div class="line"><span class="k">Pcs / Box</span><span class="v">${fmt(+o.ppb)||"—"}</span></div>
+        <div class="line"><span class="k">Total Box</span><span class="v">${fmt(+o.box)||"—"}</span></div>
+        <div class="line"><span class="k">Dispatched Qty</span><span class="v">${fmt(+o.dqty)}${pend>0?` <span style="color:var(--accent)">(${fmt(pend)} left)</span>`:""}</span></div>
+        <div class="line"><span class="k">Dispatched Date</span><span class="v">${o.ddate?disp(o.ddate):"—"}</span></div>
+      </div>
+      <div class="card-actions">
+        <button class="btn btn-ghost" onclick="editOrder('${o.id}')">Edit</button>
+        <button class="btn btn-del" onclick="delOrder('${o.id}')">Delete</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function esc(s){ return (s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function disp(d){ const x=new Date(d); return String(x.getDate()).padStart(2,"0")+"/"+String(x.getMonth()+1).padStart(2,"0")+"/"+x.getFullYear(); }
+
+function openModal(){
+  document.getElementById("modalTitle").textContent="New Order";
+  document.getElementById("editId").value="";
+  ["fPo","fParty","fSizes","fQty","fPpb","fBox","fDqty","fDdate"].forEach(i=>document.getElementById(i).value="");
+  document.getElementById("fDate").value = new Date().toISOString().slice(0,10);
+  document.getElementById("modalBg").classList.add("open");
+}
+function closeModal(){ document.getElementById("modalBg").classList.remove("open"); }
+
+function autoBox(){
+  const q=+document.getElementById("fQty").value, p=+document.getElementById("fPpb").value;
+  if(q>0 && p>0) document.getElementById("fBox").value = Math.ceil(q/p);
+}
+
+function saveOrder(){
+  const party=document.getElementById("fParty").value.trim();
+  if(!party){ alert("Enter a party name."); return; }
+  const id=document.getElementById("editId").value;
+  const o={
+    id: id||("o"+Date.now()),
+    date: document.getElementById("fDate").value,
+    po: document.getElementById("fPo").value.trim(),
+    party, sizes: document.getElementById("fSizes").value.trim(),
+    qty: document.getElementById("fQty").value,
+    ppb: document.getElementById("fPpb").value,
+    box: document.getElementById("fBox").value,
+    dqty: document.getElementById("fDqty").value,
+    ddate: document.getElementById("fDdate").value
+  };
+  // place in month based on order Date
+  const targetKey = o.date ? monthKeyFromDate(o.date) : curKey;
+  const data = loadAll();
+  // remove old copy from any month if editing
+  if(id){ for(const k in data){ data[k]=data[k].filter(x=>x.id!==id); } }
+  if(!data[targetKey]) data[targetKey]=[];
+  data[targetKey].push(o);
+  data[targetKey].sort((a,b)=>(a.date||"").localeCompare(b.date||""));
+  saveAll(data);
+  curKey = targetKey;
+  buildMonthOptions();
+  loadMonth();
+  closeModal();
+}
+
+function editOrder(id){
+  const o=orders.find(x=>x.id===id); if(!o) return;
+  document.getElementById("modalTitle").textContent="Edit Order";
+  document.getElementById("editId").value=o.id;
+  document.getElementById("fDate").value=o.date||"";
+  document.getElementById("fPo").value=o.po||"";
+  document.getElementById("fParty").value=o.party||"";
+  document.getElementById("fSizes").value=o.sizes||"";
+  document.getElementById("fQty").value=o.qty||"";
+  document.getElementById("fPpb").value=o.ppb||"";
+  document.getElementById("fBox").value=o.box||"";
+  document.getElementById("fDqty").value=o.dqty||"";
+  document.getElementById("fDdate").value=o.ddate||"";
+  document.getElementById("modalBg").classList.add("open");
+}
+
+function delOrder(id){
+  if(!confirm("Delete this order?")) return;
+  const data=loadAll();
+  data[curKey]=(data[curKey]||[]).filter(x=>x.id!==id);
+  saveAll(data); loadMonth();
+}
+
+function shareWA(){
+  if(!orders.length){ alert("No orders to share."); return; }
+  let t=`*Order Book — ${keyLabel(curKey)}*\n`;
+  orders.forEach((o,i)=>{
+    const st=status(o);
+    t+=`\n${i+1}. *${o.party||"—"}* (${o.po||"No PO"})\n`;
+    t+=`   Date: ${o.date?disp(o.date):"—"} | Sizes: ${o.sizes||"—"}\n`;
+    t+=`   Qty: ${fmt(+o.qty)} | Pcs/Box: ${fmt(+o.ppb)||"—"} | Box: ${fmt(+o.box)||"—"}\n`;
+    t+=`   Dispatched: ${fmt(+o.dqty)}${o.ddate?" on "+disp(o.ddate):""} [${st.toUpperCase()}]\n`;
+  });
+  window.open("https://wa.me/?text="+encodeURIComponent(t),"_blank");
+}
+
+document.getElementById("modalBg").addEventListener("click",e=>{ if(e.target.id==="modalBg") closeModal(); });
+
+function exportPDF(){
+  if(!orders.length){ alert("No orders to export."); return; }
+  let boxes=0,totQty=0,totDisp=0;
+  orders.forEach(o=>{ boxes+=(+o.box||0); totQty+=(+o.qty||0); totDisp+=(+o.dqty||0); });
+  const rows = orders.map((o,i)=>{
+    const st=status(o), lbl=st==="done"?"Dispatched":st==="partial"?"Partial":"Pending";
+    return `<tr>
+      <td>${i+1}</td>
+      <td>${o.date?disp(o.date):"—"}</td>
+      <td>${esc(o.po)||"—"}</td>
+      <td class="l"><b>${esc(o.party)||"—"}</b></td>
+      <td class="l">${esc(o.sizes)||"—"}</td>
+      <td class="r">${fmt(+o.qty)}</td>
+      <td class="r">${fmt(+o.ppb)||"—"}</td>
+      <td class="r">${fmt(+o.box)||"—"}</td>
+      <td class="r">${fmt(+o.dqty)}</td>
+      <td>${o.ddate?disp(o.ddate):"—"}</td>
+      <td><span class="s ${st}">${lbl}</span></td>
+    </tr>`;
+  }).join("");
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Order Book — ${keyLabel(curKey)}</title>
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box;}
+    body{font-family:Arial,sans-serif;color:#1f3a2e;padding:24px;font-size:12px;}
+    .head{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #1f3a2e;padding-bottom:10px;margin-bottom:6px;}
+    .head h1{font-size:22px;} .head .sub{font-size:13px;color:#555;margin-top:2px;}
+    .head .meta{text-align:right;font-size:11px;color:#666;}
+    .sum{display:flex;gap:18px;margin:12px 0 14px;font-size:12px;}
+    .sum b{font-size:15px;display:block;color:#c2703d;}
+    table{width:100%;border-collapse:collapse;}
+    th,td{border:1px solid #cfcabb;padding:6px 7px;text-align:center;vertical-align:top;}
+    th{background:#1f3a2e;color:#fff;font-size:11px;text-transform:uppercase;letter-spacing:.3px;}
+    td.l{text-align:left;} td.r{text-align:right;}
+    tr:nth-child(even) td{background:#f7f5ef;}
+    .s{font-size:10px;font-weight:bold;padding:2px 6px;border-radius:10px;white-space:nowrap;}
+    .s.done{background:#e3f1e9;color:#2f7d57;} .s.partial{background:#f3e3d6;color:#c2703d;} .s.pending{background:#eee9dd;color:#777;}
+    tfoot td{font-weight:bold;background:#eee9dd;}
+    .foot{margin-top:16px;font-size:10px;color:#999;text-align:center;}
+    @media print{ body{padding:0;} @page{margin:12mm;size:landscape;} }
+  </style></head><body>
+    <div class="head">
+      <div><h1>Order Book</h1><div class="sub">${keyLabel(curKey)}</div></div>
+      <div class="meta">Generated: ${disp(new Date().toISOString().slice(0,10))}<br>Total orders: ${orders.length}</div>
+    </div>
+    <div class="sum">
+      <div>Total Quantity<b>${fmt(totQty)}</b></div>
+      <div>Total Box<b>${fmt(boxes)}</b></div>
+      <div>Dispatched<b>${fmt(totDisp)}</b></div>
+      <div>Pending Qty<b>${fmt(Math.max(totQty-totDisp,0))}</b></div>
+    </div>
+    <table>
+      <thead><tr>
+        <th>#</th><th>Date</th><th>P.O No</th><th>Party Name</th><th>Sizes</th>
+        <th>Qty</th><th>Pcs/Box</th><th>Total Box</th><th>Disp. Qty</th><th>Disp. Date</th><th>Status</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr><td colspan="5" class="r">TOTAL</td><td class="r">${fmt(totQty)}</td><td></td><td class="r">${fmt(boxes)}</td><td class="r">${fmt(totDisp)}</td><td colspan="2"></td></tr></tfoot>
+    </table>
+    <div class="foot">Order Book · ${keyLabel(curKey)}</div>
+  </body></html>`;
+  const w = window.open("","_blank");
+  if(!w){ alert("Allow pop-ups to export the PDF."); return; }
+  w.document.write(html);
+  w.document.close();
+  setTimeout(()=>{ w.focus(); w.print(); }, 400);
+}
+
+(function init(){ curKey=""; buildMonthOptions(); loadMonth(); })();
+</script>
+</body>
+</html>
